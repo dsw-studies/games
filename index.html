@@ -104,8 +104,9 @@ const gen=g=>{const k=g.genre||art?.g[norm(g.name)];return k&&GN()[k]?k:"etc"};
 const gname=k=>GN()[k]||"Другое";
 const fea=n=>(art?.f[norm(n)]||[]), tags=n=>fea(n).map(i=>`<span>${esc(art.fn[i])}</span>`).join("");
 const fits=n=>{const v=$("fs").value;return!v||fea(n).includes(+v)};
-const steam=n=>{const i=art?.a[norm(n)];return i?`https://store.steampowered.com/app/${+i}/`:""};
-const go=(n,h)=>{const u=steam(n);return u?`<a class="o" href="${u}" target="_blank" rel="noopener" title="Открыть в Steam">${h}</a>`:`<div class="o" title="В Steam этой игры нет">${h}</div>`};
+const steam=n=>{const k=norm(n),i=art?.a[k];return i?`https://store.steampowered.com/app/${+i}/`:esc(art?.u?.[k]||"")};
+const lab=n=>art?.a[norm(n)]?"Открыть в Steam":"Открыть страницу игры";
+const go=(n,h)=>{const u=steam(n);return u?`<a class="o" href="${u}" target="_blank" rel="noopener" title="${lab(n)}">${h}</a>`:`<div class="o" title="Страницы для скачивания не нашлось">${h}</div>`};
 const shown=g=>(g.tier||"new") in TI;
 const plural=(n,a,b,c)=>n%10===1&&n%100!==11?a:n%10>1&&n%10<5&&(n%100<12||n%100>14)?b:c;
 const band=(id,name,color,sub,a,w,s,p,tile)=>`<section class="t ${id}" id="b-${id}" style="--k:${color};--w:${w}px;--s:${s};${p?`--p:${p}`:""}"><div><div class="lab"><h2>${esc(name)}</h2><strong>${a.length}</strong><p>${esc(sub)}</p></div></div><div class="g">${a.map(tile).join("")}</div></section>`;
@@ -119,7 +120,7 @@ const draw=()=>{
   const vis=all.filter(g=>(!z||gen(g)===z)&&fits(g.name)&&(!q||norm(g.name).includes(q))).sort((x,y)=>x.name.localeCompare(y.name,"ru"));
   $("vt").setAttribute("aria-pressed",view==="t");$("vg").setAttribute("aria-pressed",view==="g");$("vl").setAttribute("aria-pressed",view==="l");
   const c=T.map(t=>[t,vis.filter(g=>(g.tier||"new")===t[0])]);
-  $("sum").textContent=`${all.length} ${plural(all.length,"игра","игры","игр")} с оценкой. Нажми на обложку, откроется Steam.`;
+  $("sum").textContent=`${all.length} ${plural(all.length,"игра","игры","игр")} с оценкой. Нажми на обложку, откроется страница игры.`;
   $("bar").hidden=!vis.length||view!=="t";
   $("bar").innerHTML=c.filter(x=>x[1].length).map(([t,a])=>`<a href="#b-${t[0]}" style="--k:${t[2]};--n:${a.length}" title="${t[1]}: ${a.length}"><b>${a.length}</b><span>${t[1]}</span></a>`).join("");
   let h=view==="l"?(vis.length?table(vis):""):view==="t"?c.filter(x=>x[1].length).map(([t,a])=>band(t[0],t[1],t[2],t[3],a,t[4],t[5],t[6],card(false))).join("")
