@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="ru"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self' https://api.github.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Мои игры</title>
 <link rel="icon" type="image/png" sizes="32x32" href="icon-32.png"><link rel="icon" type="image/png" sizes="192x192" href="icon-192.png"><link rel="apple-touch-icon" href="icon-180.png">
@@ -79,11 +80,23 @@ fieldset{border:0;padding:0;margin:0 0 14px}legend{font-weight:600;padding:0 0 6
 @media(max-width:900px){thead{display:flex;gap:18px}thead th{padding:0}thead th.w{display:none}table,tbody{display:block}tbody tr{display:grid;grid-template-columns:130px minmax(0,1fr);column-gap:14px;border-top:1px solid #3a3042;padding:12px 0}td{display:block;border:0;padding:2px 0;grid-column:2}td:first-child{grid-column:1;grid-row:1/9}}
 @media(max-width:620px){.t{grid-template-columns:minmax(0,1fr)}.t>div:first-child{padding:14px 16px}.lab{position:static;display:grid;grid-template-columns:1fr auto;align-items:center}.lab strong{margin:0;grid-row:1/3;grid-column:2;font-size:44px}.g{padding:16px 16px 24px;grid-template-columns:repeat(auto-fill,minmax(min(100%,var(--p,140px)),1fr))}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+#foot{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:20px max(16px,3vw) 32px;color:var(--soft)}#foot button{background:none;color:var(--soft);padding:8px 0;text-decoration:underline;text-underline-offset:4px;font-size:14px}
+#d h2,#lg h2{font-size:24px;margin:14px 0}#lg p{color:var(--soft);margin:0 0 14px;min-height:0}#ke{color:#ff9fae!important}#ke:empty{display:none}
+#d .pic{max-width:320px}#tiers button{background:var(--k);color:var(--dark);font-weight:600}#tiers button[aria-pressed=true]{outline:3px solid #fff;outline-offset:2px}
 </style></head><body>
 <header><div class="head"><h1>Мои игры</h1><p id="sum">Загружаю список…</p></div>
 <nav id="bar" aria-label="К ряду" hidden></nav>
-<div class="tool"><input id="q" type="search" placeholder="Найти игру" aria-label="Найти игру"><select id="gs" aria-label="Жанр"><option value="">Все жанры</option></select><select id="fs" aria-label="Особенность"><option value="">Любые особенности</option></select><div class="seg" role="group" aria-label="Как разложить"><button id="vt" aria-pressed="true">Тир-лист</button><button id="vg" aria-pressed="false">Жанры</button><button id="vl" aria-pressed="false">Таблица</button></div></div></header>
+<div class="tool"><input id="q" type="search" placeholder="Найти игру" aria-label="Найти игру"><select id="gs" aria-label="Жанр"><option value="">Все жанры</option></select><select id="fs" aria-label="Особенность"><option value="">Любые особенности</option></select><div class="seg" role="group" aria-label="Как разложить"><button id="vt" aria-pressed="true">Тир-лист</button><button id="vg" aria-pressed="false">Жанры</button><button id="vl" aria-pressed="false">Таблица</button></div><button class="go" id="add" data-own>Добавить</button></div></header>
 <main id="m"></main>
+<footer id="foot"><button type="button" id="in">Вход для хозяина</button><span id="note" role="status"></span></footer>
+<dialog id="d" aria-labelledby="dn"><div id="dp"></div><h2 id="dn"></h2><label class="f" id="dl">Название игры<input id="name" maxlength="120" autocomplete="off"></label>
+<fieldset><legend>Куда поставить</legend><div id="tiers"></div></fieldset>
+<label class="f">Жанр<select id="genre"></select></label><label class="f">Прошёл?<select id="st"><option value="">Не указано</option><option value="done">Прошёл</option><option value="half">Не до конца</option><option value="play">Играю сейчас</option></select></label>
+<div class="act"><button type="button" id="del">Убрать из списка</button><button type="button" id="x">Закрыть</button></div></dialog>
+<dialog id="lg" aria-labelledby="kh"><form id="kf"><h2 id="kh">Вход для хозяина</h2><p>Нужен ключ GitHub от этого сайта. Он останется только в этом браузере.</p>
+<label class="f">Ключ<input id="key" type="password" required autocomplete="off" spellcheck="false" placeholder="github_pat_…"></label><p id="ke" role="alert"></p>
+<div class="act"><button class="go" type="submit" id="kg">Войти</button><button type="button" id="kx">Закрыть</button></div></form></dialog>
+<div id="toast" role="status" hidden><span></span><button hidden>Вернуть</button></div>
 <script>
 {
 const $=i=>document.getElementById(i), esc=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
@@ -107,12 +120,13 @@ const fea=n=>(art?.f[norm(n)]||[]), tags=n=>fea(n).map(i=>`<span>${esc(art.fn[i]
 const fits=n=>{const v=$("fs").value;return!v||fea(n).includes(+v)};
 const steam=n=>{const k=norm(n),i=art?.a[k];return i?`https://store.steampowered.com/app/${+i}/`:esc(art?.u?.[k]||"")};
 const lab=n=>art?.a[norm(n)]?"Открыть в Steam":"Открыть страницу игры";
+const PEN=`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-5L16 4l4 4L9 19z"/></svg>`;
 const go=(n,h)=>{const u=steam(n);return u?`<a class="o" href="${u}" target="_blank" rel="noopener" title="${lab(n)}">${h}</a>`:`<div class="o" title="Страницы для скачивания не нашлось">${h}</div>`};
 const shown=g=>(g.tier||"new") in TI;
 const plural=(n,a,b,c)=>n%10===1&&n%100!==11?a:n%10>1&&n%10<5&&(n%100<12||n%100>14)?b:c;
 const band=(id,name,color,sub,a,w,s,p,tile)=>`<section class="t ${id}" id="b-${id}" style="--k:${color};--w:${w}px;--s:${s};${p?`--p:${p}`:""}"><div><div class="lab"><h2>${esc(name)}</h2><strong>${a.length}</strong><p>${esc(sub)}</p></div></div><div class="g">${a.map(tile).join("")}</div></section>`;
-const card=byGenre=>g=>{const t=T[TI[g.tier||"new"]];return`<div class="c">${go(g.name,`${cover(g.name)}<b>${esc(g.name)}</b>`)}<small${byGenre?` style="color:${t[2]}"`:""}>${esc(byGenre?t[1]:gname(gen(g)))}${ST[g.st]?`<em> · ${ST[g.st]}</em>`:""}</small>${!byGenre&&TI[g.tier]<2?`<span class="tags">${tags(g.name)}</span>`:""}</div>`};
-const row=g=>{const t=T[TI[g.tier||"new"]];return`<tr><td>${go(g.name,cover(g.name))}</td><td>${go(g.name,`<b>${esc(g.name)}</b>`)}</td><td><span class="chip" style="--k:${t[2]}">${t[1]}</span></td><td>${esc(gname(gen(g)))}</td><td><span class="tags">${tags(g.name)}</span></td><td>${ST[g.st]?`<b class="stt">${ST[g.st]}</b>`:""}</td></tr>`};
+const card=byGenre=>g=>{const t=T[TI[g.tier||"new"]];return`<div class="c">${go(g.name,`${cover(g.name)}<b>${esc(g.name)}</b>`)}<button class="e" data-own data-id="${esc(g.id)}" aria-label="Изменить: ${esc(g.name)}" title="Изменить">${PEN}</button><small${byGenre?` style="color:${t[2]}"`:""}>${esc(byGenre?t[1]:gname(gen(g)))}${ST[g.st]?`<em> · ${ST[g.st]}</em>`:""}</small>${!byGenre&&TI[g.tier]<2?`<span class="tags">${tags(g.name)}</span>`:""}</div>`};
+const row=g=>{const t=T[TI[g.tier||"new"]];return`<tr><td>${go(g.name,cover(g.name))}</td><td>${go(g.name,`<b>${esc(g.name)}</b>`)}</td><td>${key?`<button class="chip" style="--k:${t[2]}" data-id="${esc(g.id)}" title="Изменить">${t[1]}</button>`:`<span class="chip" style="--k:${t[2]}">${t[1]}</span>`}</td><td>${esc(gname(gen(g)))}</td><td><span class="tags">${tags(g.name)}</span></td><td>${ST[g.st]?`<b class="stt">${ST[g.st]}</b>`:""}</td></tr>`};
 const table=a=>{const S={name:()=>0,tier:(x,y)=>TI[x.tier||"new"]-TI[y.tier||"new"],genre:(x,y)=>gname(gen(x)).localeCompare(gname(gen(y)),"ru")||TI[x.tier||"new"]-TI[y.tier||"new"]};const th=(k,n)=>`<button data-s="${k}" aria-pressed="${sort===k}">${n}</button>`;
   return`<div class="tw"><table><colgroup><col style="width:15%"><col style="width:22%"><col style="width:14%"><col style="width:17%"><col><col style="width:12%"></colgroup><thead><tr><th class="w"></th><th>${th("name","Название")}</th><th>${th("tier","Оценка")}</th><th>${th("genre","Жанр")}</th><th class="w">Особенности</th><th class="w">Прошёл?</th></tr></thead><tbody>${[...a].sort(S[sort]).map(row).join("")}</tbody></table></div>`};
 const draw=()=>{
@@ -129,11 +143,63 @@ const draw=()=>{
      .map(([k,n,a],i)=>{const w=a.filter(g=>TI[g.tier]<3).length;return band("z-"+k,n,PAL[i%PAL.length],w?`Из них понравились: ${w}`:"Ничего не зацепило",a,175,"15px","",card(true))}).join("");
   $("m").innerHTML=h||`<p class="none">Ничего не нашлось</p>`;
 };
-const genres=()=>{const o=(art?.genres||[]).map(([k,n])=>`<option value="${k}">${esc(n)}</option>`).join(""),v=$("gs").value;$("gs").innerHTML=`<option value="">Все жанры</option>`+o;$("gs").value=v;const w=$("fs").value;$("fs").innerHTML=`<option value="">Любые особенности</option>`+(art?.fn||[]).map((n,i)=>[n,i]).sort((x,y)=>x[0].localeCompare(y[0],"ru")).map(([n,i])=>`<option value="${i}">${esc(n)}</option>`).join("");$("fs").value=w;};
-$("m").onclick=e=>{const b=e.target.closest("[data-s]");if(b){sort=b.dataset.s;draw()}};
+const genres=()=>{const o=(art?.genres||[]).map(([k,n])=>`<option value="${k}">${esc(n)}</option>`).join(""),v=$("gs").value;$("gs").innerHTML=`<option value="">Все жанры</option>`+o;$("gs").value=v;const w=$("fs").value;$("fs").innerHTML=`<option value="">Любые особенности</option>`+(art?.fn||[]).map((n,i)=>[n,i]).sort((x,y)=>x[0].localeCompare(y[0],"ru")).map(([n,i])=>`<option value="${i}">${esc(n)}</option>`).join("");$("fs").value=w;$("genre").innerHTML=o+`<option value="etc">Другое</option>`};
 const see=v=>{view=v;kv("view",v);draw()};$("vt").onclick=()=>see("t");$("vg").onclick=()=>see("g");$("vl").onclick=()=>see("l");
 $("q").oninput=$("gs").onchange=$("fs").onchange=draw;
 fetch("meta.json").then(r=>r.json()).then(j=>{art=j;genres();draw()}).catch(()=>{});
-fetch("games.json").then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{games=j;draw()}).catch(()=>{$("sum").textContent="Список не загрузился. Обнови страницу."});
+// ── Правка для хозяина. Оценки лежат в games.json этого репозитория, запись идёт через GitHub по его ключу ──
+const API="https://api.github.com/repos/dsw-studies/games/",FILE="contents/games.json",WHO={name:"dsw-studies",email:"304872563+dsw-studies@users.noreply.github.com"};
+const WAIT=self.EDIT_WAIT||8000;
+let key=kv("games-key")||"",cur=null,ops=[],busy=false,timer,tt;try{ops=JSON.parse(kv("games-ops"))||[]}catch(e){}
+const say=(s,undo)=>{const t=$("toast");t.children[0].textContent=s;t.children[1].hidden=!undo;t.children[1].onclick=()=>{t.hidden=true;undo&&undo()};t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,7000)};
+const note=s=>$("note").textContent=s;
+const enc=s=>{let b="";for(const c of new TextEncoder().encode(s))b+=String.fromCharCode(c);return btoa(b)};
+const dec=s=>new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g,"")),c=>c.charCodeAt(0)));
+const api=async(p,o,k=key)=>{const r=await fetch(API+p,{...o,cache:"no-store",headers:{Authorization:"Bearer "+k,Accept:"application/vnd.github+json"}});if(!r.ok)throw Object.assign(new Error("GitHub "+r.status),{s:r.status});return r.json()};
+const load=async()=>{const j=await api(FILE+"?ref=main"),list=JSON.parse(dec(j.content));if(!Array.isArray(list)||list.length<50)throw new Error("Странный список");return{sha:j.sha,list}};
+const apply=(list,a)=>{const m=new Map(a.map(o=>[o.id,o.g])),r=[];for(const g of list){if(!m.has(g.id))r.push(g);else{const v=m.get(g.id);if(v)r.push(v);m.delete(g.id)}}for(const v of m.values())if(v)r.push(v);return r};
+const own=()=>document.body.classList.toggle("own",!!key)&&true;
+const mode=()=>{own();$("in").textContent=key?"Выйти из правки":"Вход для хозяина"};
+const later=ms=>{clearTimeout(timer);timer=setTimeout(flush,ms)};
+const fail=e=>{if(e.s===401||e.s===403||e.s===404){note("Ключ не подходит или закончился."+(ops.length?" Правки сохранены в этом браузере, запишу после входа.":""));ask(e.s===401?"Ключ закончился или отозван. Нужен новый.":"GitHub не пускает с этим ключом. Нужен ключ с правом записи в games.")}else{note("Нет связи с GitHub."+(ops.length?" Правки не потерялись, попробую ещё раз.":""));if(ops.length)later(30000)}};
+const flush=async()=>{clearTimeout(timer);if(busy||!ops.length||!key)return;busy=true;note("Записываю на сайт…");let ok=false;
+  try{for(let i=0;;i++){const sent=ops.slice(),{sha,list}=await load(),next=apply(list,sent);
+      const names=sent.map(o=>o.g?`${o.g.name}: ${T[TI[o.g.tier||"new"]][1]}`:`Убрано: ${o.n}`),message=names.length>1?`Оценки: ${names.length}\n\n${names.join("\n")}`:names[0];
+      if(JSON.stringify(next)!==JSON.stringify(list))try{await api(FILE,{method:"PUT",body:JSON.stringify({message,content:enc(JSON.stringify(next)),sha,branch:"main",author:WHO,committer:WHO})})}catch(e){if((e.s===409||e.s===422)&&i<4){await new Promise(r=>setTimeout(r,600*(i+1)));continue}throw e}
+      ops=ops.filter(o=>!sent.includes(o));kv("games-ops",JSON.stringify(ops));games=apply(next,ops);ok=true;break}
+    note("Записано. У всех появится через минуту-две.")}
+  catch(e){fail(e)}finally{busy=false}
+  if(ok&&ops.length)later(WAIT)};
+const put=(id,g,n)=>{ops=[...ops.filter(o=>o.id!==id),{id,g,n}];kv("games-ops",JSON.stringify(ops));games=apply(games,[{id,g}]);draw();note("Сейчас запишу…");later(WAIT)};
+const now=()=>games.find(g=>g.id===cur?.id);
+const paint=()=>{const g=now()||cur;for(const b of $("tiers").children)b.setAttribute("aria-pressed",!!g.id&&b.dataset.t===(g.tier||"new"))};
+const open=g=>{cur=g;const fresh=!g.id;$("dn").textContent=fresh?"Новая игра":g.name;$("dl").hidden=!fresh;$("name").value=g.name||"";$("dp").innerHTML=fresh?"":pic(g.name,"c");$("genre").value=gen(g);$("st").value=g.st||"";$("del").hidden=fresh;paint();$("d").showModal();$("d").scrollTop=0;if(fresh)$("name").focus()};
+const form=o=>{const {genre,st,...g}=o,z=$("genre").value,s=$("st").value;if(z!==(art?.g[norm(g.name)]||"etc"))g.genre=z;if(s)g.st=s;return g};
+$("tiers").innerHTML=T.map(([k,n,c])=>`<button type="button" data-t="${k}" style="--k:${c}">${n}</button>`).join("");
+$("tiers").onclick=e=>{const b=e.target.closest("[data-t]");if(!b||!games)return;const was=now();
+  if(cur.id&&!was){$("d").close();return say("Этой игры уже нет в списке.")}
+  if(was){const g=form({...was,tier:b.dataset.t});$("d").close();put(g.id,g);return say(`${g.name}: ${b.textContent}`,()=>put(was.id,was))}
+  const name=$("name").value.trim();if(!norm(name)){$("name").focus();return say("Сначала напиши название.")}
+  if(games.some(g=>norm(g.name)===norm(name)))return say("Такая игра уже есть в списке.");
+  const id="s"+Date.now().toString(36)+Math.random().toString(36).slice(2,7),g=form({id,name,tier:b.dataset.t});$("d").close();put(id,g);say(`Добавил: ${name}`,()=>put(id,null,name))};
+$("genre").onchange=$("st").onchange=()=>{const g=now();if(g)put(g.id,form(g))};
+$("name").onchange=()=>{const k=art?.g[norm($("name").value)];if(k)$("genre").value=k};
+$("del").onclick=()=>{const g=now();$("d").close();if(g){put(g.id,null,g.name);say("Убрал: "+g.name,()=>put(g.id,g))}};
+$("x").onclick=()=>$("d").close();$("add").onclick=()=>games&&open({name:$("q").value.trim()});
+$("m").onclick=e=>{const s=e.target.closest("[data-s]");if(s){sort=s.dataset.s;return draw()}const b=e.target.closest("button[data-id]"),g=b&&key&&games.find(g=>g.id===b.dataset.id);if(g)open(g)};
+const ask=s=>{$("ke").textContent=s||"";$("key").value="";if(!$("lg").open)$("lg").showModal()};
+$("in").onclick=()=>{if(!key)return ask();if(ops.length)return say("Подожди, правки ещё записываются.");key="";try{localStorage.removeItem("games-key")}catch(e){}note("");mode();draw()};
+$("kx").onclick=()=>$("lg").close();
+$("kf").onsubmit=async e=>{e.preventDefault();const k=$("key").value.trim(),err=s=>$("ke").textContent=s;
+  if(!k.startsWith("github_pat_"))return err("Это не тот ключ. Нужен Fine-grained token, он начинается с github_pat_.");
+  $("kg").disabled=true;err("Проверяю…");
+  // пробная запись ничего на сайте не меняет: файл никуда не подключён
+  try{await api("git/blobs",{method:"POST",body:JSON.stringify({content:"проверка ключа",encoding:"utf-8"})},k);key=k;kv("games-key",k);$("key").value="";$("lg").close();mode();games=apply((await load()).list,ops);draw();note("");say("Готово. Теперь на обложках есть карандаш.");flush()}
+  catch(e){key===k?fail(e):err(e.s===401?"GitHub не знает такой ключ. Скопируй его целиком.":e.s===403||e.s===404?"У ключа нет права записи. Нужен репозиторий games и Contents: Read and write.":"Нет связи с GitHub. Попробуй ещё раз.")}finally{$("kg").disabled=false}};
+addEventListener("beforeunload",e=>{if(key&&ops.length){flush();e.preventDefault()}});
+document.addEventListener("visibilitychange",()=>{if(document.hidden)flush()});
+mode();
+(async()=>{if(key)try{games=apply((await load()).list,ops);draw();return flush()}catch(e){fail(e)}
+  try{const r=await fetch("games.json",{cache:"no-cache"});if(!r.ok)throw 0;games=apply(await r.json(),key?ops:[]);draw()}catch(e){$("sum").textContent="Список не загрузился. Обнови страницу."}})();
 }
 </script></body></html>
